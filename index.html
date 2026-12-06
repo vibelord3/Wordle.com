@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Бесконечный Вордли (5 букв)</title>
+  <style>
+    :root {
+      --bg-outer: #05060b;
+      --bg-grad-1: #24135e;
+      --bg-grad-2: #120933;
+      --bg-grad-3: #09051c;
+      --panel-bottom: #191046;
+      --neon-line: #49e6ff;
+      --pill-bg: linear-gradient(180deg, #3c228b 0%, #24125c 100%);
+      --pill-border: rgba(152, 128, 255, 0.36);
+      --pill-shadow: 0 4px 0 #120833, 0 8px 16px rgba(0, 0, 0, 0.45);
+      --tile-empty-top: #e8e9f8;
+      --tile-empty-bot: #c8cbe6;
+      --tile-empty-shadow: #8e92b8;
+      --tile-text-dark: #16132b;
+      --tile-text-light: #ffffff;
+      --key-bg-top: #4b319c;
+      --key-bg-bot: #2b1866;
+      --key-shadow: #140938;
+      --key-text: #ffffff;
+      --green-top: #3be382;
+      --green-bot: #16a852;
+      --green-shadow: #0b632e;
+      --yellow-top: #ffbe2e;
+      --yellow-bot: #df8a09;
+      --yellow-shadow: #8c5200;
+      --gray-top: #8f95ad;
+      --gray-bot: #666c85;
+      --gray-shadow: #3d4154;
+      --text-main: #ffffff;
+      --text-muted: rgba(235, 232, 255, 0.78);
+      --modal-bg: #1b1047;
+      --modal-border: rgba(145, 198, 255, 0.28);
+    }
+
+    body.light-theme {
+      --bg-outer: #d7def2;
+      --bg-grad-1: #6752c9;
+      --bg-grad-2: #43329c;
+      --bg-grad-3: #2a1e6e;
+      --panel-bottom: #382885;
+      --neon-line: #7ef2ff;
+      --pill-bg: linear-gradient(180deg, #5941bd 0%, #3d2994 100%);
+      --pill-border: rgba(215, 208, 255, 0.45);
+      --pill-shadow: 0 4px 0 #24165e, 0 8px 14px rgba(20, 12, 58, 0.28);
+      --tile-empty-top: #ffffff;
+      --tile-empty-bot: #dce1f5;
+      --tile-empty-shadow: #9da5c9;
+      --key-bg-top: #644bc7;
+      --key-bg-bot: #432d9c;
+      --key-shadow: #251661;
+      --modal-bg: #2c1e6e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    @keyframes hopIdle {
+      0%, 100% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-3px) scale(1.02); }
+      70% { transform: translateY(1px) scale(0.99); }
+    }
+
+    @keyframes hopPress {
+      0% { transform: scale(1); }
+      40% { transform: translateY(-4px) scale(1.07); }
+      75% { transform: translateY(2px) scale(0.96); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes tilePop {
+      0% { transform: scale(0.75) translateY(4px); }
+      55% { transform: scale(1.13) translateY(-4px); }
+      80% { transform: scale(0.96) translateY(1px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    @keyframes tileBounceReveal {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-10px) scale(1.08); }
+      65% { transform: translateY(3px) scale(0.97); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes toastHop {
+      0% { opacity: 0; transform: translate(-50%, -14px) scale(0.86); }
+      55% { opacity: 1; transform: translate(-50%, 4px) scale(1.05); }
+      80% { opacity: 1; transform: translate(-50%, -1px) scale(0.98); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    @keyframes rowShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .hop-cta {
+      animation: hopIdle 2.8s ease-in-out infinite;
+    }
+
+    .hop-on-click.is-hopping {
+      animation: hopPress 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      max-height: 900px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 18%, var(--bg-grad-1) 0%, var(--bg-grad-2) 56%, var(--bg-grad-3) 100%);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (min-width: 460px) {
+      .app-shell {
+        height: 94dvh;
+        border-radius: 26px;
+        border: 1px solid rgba(155, 175, 255, 0.22);
+      }
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 12px 12px 8px;
+      position: relative;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      box-shadow: var(--pill-shadow);
+      color: var(--text-main);
+      border-radius: 999px;
+      height: 36px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s ease;
+    }
+
+    .pill-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #120833;
+    }
+
+    .difficulty-wrap {
+      position: relative;
+    }
+
+    .difficulty-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 225px;
+      background: var(--modal-bg);
+      border: 1px solid var(--modal-border);
+      border-radius: 18px;
+      padding: 6px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 50;
+    }
+
+    .difficulty-menu.open {
+      display: flex;
+      animation: toastHop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      transform-origin: top left;
+    }
+
+    .difficulty-option {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 12px;
+      padding: 9px 11px;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.15s ease;
+    }
+
+    .difficulty-option:hover,
+    .difficulty-option.active {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .difficulty-option .opt-title {
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .difficulty-option .opt-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .streak-badge {
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      box-shadow: var(--pill-shadow);
+      border-radius: 999px;
+      height: 36px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .board-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 16px 10px;
+      position: relative;
+      min-height: 0;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-rows: repeat(6, 1fr);
+      gap: 8px;
+      width: 100%;
+      max-width: 318px;
+      height: 100%;
+      max-height: 392px;
+    }
+
+    .board-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .board-row.shake {
+      animation: rowShake 0.36s ease;
+    }
+
+    .tile {
+      border-radius: 12px;
+      background: linear-gradient(180deg, var(--tile-empty-top) 0%, var(--tile-empty-bot) 100%);
+      box-shadow: 0 5px 0 var(--tile-empty-shadow), 0 8px 14px rgba(0, 0, 0, 0.25);
+      color: var(--tile-text-dark);
+      font-size: clamp(22px, 6vw, 29px);
+      font-weight: 900;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transition: transform 0.12s ease;
+    }
+
+    .tile.pop {
+      animation: tilePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .tile.reveal {
+      animation: tileBounceReveal 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+
+    .tile.state-correct {
+      background: linear-gradient(180deg, var(--green-top) 0%, var(--green-bot) 100%);
+      box-shadow: 0 5px 0 var(--green-shadow), 0 8px 16px rgba(22, 168, 82, 0.35);
+      color: var(--tile-text-light);
+    }
+
+    .tile.state-present {
+      background: linear-gradient(180deg, var(--yellow-top) 0%, var(--yellow-bot) 100%);
+      box-shadow: 0 5px 0 var(--yellow-shadow), 0 8px 16px rgba(223, 138, 9, 0.35);
+      color: var(--tile-text-light);
+    }
+
+    .tile.state-absent {
+      background: linear-gradient(180deg, var(--gray-top) 0%, var(--gray-bot) 100%);
+      box-shadow: 0 5px 0 var(--gray-shadow), 0 6px 12px rgba(0, 0, 0, 0.25);
+      color: var(--tile-text-light);
+    }
+
+    .toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 10, 42, 0.94);
+      border: 1px solid rgba(130, 232, 255, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .toast.show {
+      animation: toastHop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .toast.hide {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .bottom-panel {
+      background: var(--panel-bottom);
+      border-top: 2px solid var(--neon-line);
+      box-shadow: 0 -4px 20px rgba(73, 230, 255, 0.28);
+      padding: 10px 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 76px 1fr 76px;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .theme-switch-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 5px;
+    }
+
+    .theme-switch {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(10, 6, 28, 0.65);
+      border: 1px solid rgba(175, 160, 255, 0.35);
+      padding: 2px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      position: relative;
+      transition: background 0.2s ease;
+    }
+
+    .theme-knob {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body.light-theme .theme-knob {
+      transform: translateX(20px);
+    }
+
+    .theme-icon {
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .submit-btn-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .submit-btn {
+      width: 100%;
+      max-width: 196px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid rgba(185, 255, 215, 0.55);
+      background: linear-gradient(180deg, var(--green-top) 0%, var(--green-bot) 100%);
+      box-shadow: 0 4px 0 var(--green-shadow), 0 8px 18px rgba(22, 168, 82, 0.4);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .submit-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--green-shadow);
+    }
+
+    .submit-btn.next-mode {
+      background: linear-gradient(180deg, #47d8ff 0%, #1c7ed6 100%);
+      border-color: rgba(195, 245, 255, 0.65);
+      box-shadow: 0 4px 0 #104880, 0 8px 18px rgba(28, 126, 214, 0.45);
+    }
+
+    .info-btn-wrap {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .info-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(175, 232, 255, 0.5);
+      background: linear-gradient(180deg, #49c5ff 0%, #2465d8 100%);
+      box-shadow: 0 3px 0 #13367a, 0 6px 12px rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      font-style: italic;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .info-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #13367a;
+    }
+
+    .keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .key {
+      flex: 1;
+      max-width: 34px;
+      height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgba(185, 168, 255, 0.25);
+      background: linear-gradient(180deg, var(--key-bg-top) 0%, var(--key-bg-bot) 100%);
+      box-shadow: 0 4px 0 var(--key-shadow), 0 5px 10px rgba(0, 0, 0, 0.3);
+      color: var(--key-text);
+      font-size: clamp(13px, 3.6vw, 16px);
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .key:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--key-shadow);
+    }
+
+    .key.backspace-key {
+      max-width: 44px;
+      background: linear-gradient(180deg, var(--yellow-top) 0%, var(--yellow-bot) 100%);
+      border-color: rgba(255, 234, 165, 0.55);
+      box-shadow: 0 4px 0 var(--yellow-shadow), 0 5px 10px rgba(0, 0, 0, 0.3);
+      color: #ffffff;
+      font-size: 16px;
+    }
+
+    .key.state-correct {
+      background: linear-gradient(180deg, var(--green-top) 0%, var(--green-bot) 100%);
+      border-color: rgba(185, 255, 215, 0.5);
+      box-shadow: 0 4px 0 var(--green-shadow);
+    }
+
+    .key.state-present {
+      background: linear-gradient(180deg, var(--yellow-top) 0%, var(--yellow-bot) 100%);
+      border-color: rgba(255, 234, 165, 0.5);
+      box-shadow: 0 4px 0 var(--yellow-shadow);
+    }
+
+    .key.state-absent {
+      background: linear-gradient(180deg, var(--gray-top) 0%, var(--gray-bot) 100%);
+      border-color: rgba(220, 224, 240, 0.3);
+      box-shadow: 0 4px 0 var(--gray-shadow);
+      opacity: 0.85;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 3, 16, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 370px;
+      background: var(--modal-bg);
+      border: 1px solid var(--modal-border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+      color: #ffffff;
+      animation: toastHop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .modal-body p {
+      margin: 0 0 10px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0 14px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 4px;
+    }
+
+    .stat-num {
+      font-size: 18px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .modal-action-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(180deg, var(--green-top) 0%, var(--green-bot) 100%);
+      box-shadow: 0 4px 0 var(--green-shadow);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    .mini-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 12px;
+      color: #ffffff;
+    }
+
+    .mini-sq {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="difficulty-wrap">
+        <button id="difficultyBtn" class="pill-btn hop-on-click" type="button" aria-haspopup="true" aria-expanded="false">
+          <span id="difficultyLabel">Базовый</span>
+          <span>▾</span>
+        </button>
+        <div id="difficultyMenu" class="difficulty-menu" role="menu">
+          <button class="difficulty-option hop-on-click" data-diff="easy" type="button">
+            <span class="opt-title"><span>Лёгкий</span><span>✓</span></span>
+            <span class="opt-desc">Самые популярные слова</span>
+          </button>
+          <button class="difficulty-option hop-on-click" data-diff="base" type="button">
+            <span class="opt-title"><span>Базовый</span><span>✓</span></span>
+            <span class="opt-desc">Обычные слова (лёгкие и сложные)</span>
+          </button>
+          <button class="difficulty-option hop-on-click" data-diff="hard" type="button">
+            <span class="opt-title"><span>Тяжёлый</span><span>✓</span></span>
+            <span class="opt-desc">Редкие слова, имена, города и страны</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="streakBtn" class="streak-badge hop-on-click" type="button" title="Текущая серия побед">
+        <span>🔥</span>
+        <span id="streakValue">0</span>
+      </button>
+
+      <div class="top-right-group">
+        <button id="statsBtn" class="pill-btn hop-on-click" type="button">
+          <span>📊</span>
+          <span>Стат</span>
+        </button>
+        <button id="newWordBtn" class="pill-btn hop-on-click" type="button">
+          <span>↻</span>
+          <span>Новое</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="board-area">
+      <div id="toast" class="toast" aria-live="polite"></div>
+      <div id="board" class="board-grid" aria-label="Поле игры 5 на 6"></div>
+    </main>
+
+    <section class="bottom-panel">
+      <div class="action-row">
+        <div class="theme-switch-wrap">
+          <button id="themeSwitch" class="theme-switch hop-on-click" type="button" aria-label="Переключить тему">
+            <span class="theme-knob"></span>
+          </button>
+          <span id="themeIcon" class="theme-icon">🌙</span>
+        </div>
+
+        <div class="submit-btn-wrap">
+          <button id="submitBtn" class="submit-btn hop-cta hop-on-click" type="button">ОТПРАВИТЬ</button>
+        </div>
+
+        <div class="info-btn-wrap">
+          <button id="infoBtn" class="info-btn hop-on-click" type="button" aria-label="Правила игры">i</button>
+        </div>
+      </div>
+
+      <div id="keyboard" class="keyboard" aria-label="Экранная клавиатура"></div>
+    </section>
+  </div>
+
+  <div id="statsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="statsTitle" class="modal-title">Статистика</h2>
+        <button class="modal-close hop-on-click" data-close="statsModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="stPlayed" class="stat-num">0</div>
+            <div class="stat-label">Игр</div>
+          </div>
+          <div class="stat-box">
+            <div id="stWinPct" class="stat-num">0%</div>
+            <div class="stat-label">Побед</div>
+          </div>
+          <div class="stat-box">
+            <div id="stStreak" class="stat-num">0</div>
+            <div class="stat-label">Серия</div>
+          </div>
+          <div class="stat-box">
+            <div id="stMaxStreak" class="stat-num">0</div>
+            <div class="stat-label">Рекорд</div>
+          </div>
+        </div>
+        <button id="nextFromModalBtn" class="modal-action-btn hop-on-click" type="button">Следующее слово</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="infoTitle" class="modal-title">Как играть</h2>
+        <button class="modal-close hop-on-click" data-close="infoModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Угадай загаданное русское слово из <b>5 букв</b> за 6 попыток. Режим бесконечный — новое слово доступно в любой момент.</p>
+        <div class="mini-legend">
+          <span class="mini-sq" style="background: linear-gradient(180deg, #3be382, #16a852);">А</span>
+          <span>Буква есть в слове и стоит на правильном месте.</span>
+        </div>
+        <div class="mini-legend">
+          <span class="mini-sq" style="background: linear-gradient(180deg, #ffbe2e, #df8a09);">О</span>
+          <span>Буква есть в слове, но стоит в другом месте.</span>
+        </div>
+        <div class="mini-legend">
+          <span class="mini-sq" style="background: linear-gradient(180deg, #8f95ad, #666c85);">К</span>
+          <span>Такой буквы в загаданном слове нет.</span>
+        </div>
+        <p style="margin-top: 8px;">Уровни сложности: <b>Лёгкий</b> — самые популярные слова, <b>Базовый</b> — обычные слова (лёгкие и сложные), <b>Тяжёлый</b> — более редкие слова, имена, города и страны.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const EASY_WORDS = [
+        "РАДИО", "ТАБАК", "БАТОН", "БАГЕТ", "БАЛЕТ", "ШИРМА", "ШАРФ", "ШКОЛА", "КНИГА", "ГОРОД",
+        "ВЕТЕР", "ДОЖДЬ", "КАМЕНЬ", "ПЕСОК", "ДЕРЕВО", "ТРАВА", "ПТИЦА", "КОШКА", "ВОЛК", "ЗАЯЦ",
+        "ГОЛОВА", "СЕРДЦЕ", "КРОВЬ", "ХЛЕБ", "МАСЛО", "МОЛОКО", "САХАР", "ПЕРЕЦ", "ГРУША", "СЛИВА",
+        "ВИШНЯ", "ЯГОДА", "ДИВАН", "ОКНО", "ДВЕРЬ", "СТЕНА", "КРЫША", "КЛЮЧ", "ЗАМОК", "ЧАСЫ",
+        "ЛАМПА", "СВЕЧА", "ЛОЖКА", "ВИЛКА", "СУМКА", "КОЛЬЦО", "ВРЕМЯ", "СЛОВО", "БУКВА", "ПЕСНЯ",
+        "МУЗЫКА", "ТАНЕЦ", "СПОРТ", "ПОЕЗД", "ЛОДКА", "МОСТ", "УЛИЦА", "ПИСЬМО", "КАРТА", "СЕМЬЯ",
+        "РАБОТА", "МЕЧТА", "РАДОСТЬ", "СТРАХ", "ПРАВДА", "ТАЙНА", "ЧУДО", "СКАЗКА", "ШУТКА", "СЛЕЗА",
+        "ЖИЗНЬ", "ЗВЕЗДА", "ЗЕМЛЯ", "ВОЗДУХ", "ОГОНЬ", "ВОДА", "МОРЕ", "РЕКА", "ГОРА", "ЛЕТО",
+        "ЗИМА", "ВЕСНА", "ОСЕНЬ", "УТРО", "ВЕЧЕР", "НОЧЬ", "СВЕТ", "ТЕНЬ", "СНЕГ", "ПОЛЕ",
+        "ЦВЕТ", "ЛИСТ", "ЗВЕРЬ", "РЫБА", "КОНЬ", "ЛИСА", "РУКА", "НОГА", "ГЛАЗ", "ЗУБ",
+        "МЯСО", "КАША", "СОЛЬ", "ОРЕХ", "СТУЛ", "ШКАФ", "КНИГА", "УРОК", "РУЧКА", "БУМАГА",
+        "ДРУГ", "ВРАГ", "БРАТ", "ЛЮДИ", "СИЛА", "МЫСЛЬ", "ГОРЕ", "ГНЕВ", "МИР", "ЧЕСТЬ",
+        "ЛОЖЬ", "СМЕХ", "БОЛЬ", "СТОЛ", "ЧАЙ", "КОФЕ", "СЫР", "СУП", "ЛУК", "ДОМ",
+        "ЧАС", "ДЕНЬ", "ГОД", "ИГРА", "МЯЧ", "ПАРК", "КЛАСС", "УМ"
+      ];
+
+      const COMMON_AND_HARD_WORDS = [
+        "АЛМАЗ", "АНГАР", "АРЕНА", "АРКАН", "АТЛАС", "БАГАЖ", "БАЙКА", "БАНКА", "БАРАК", "БАРЖА",
+        "БАРОН", "БАСНЯ", "БАШНЯ", "БЕДРО", "БЕЛКА", "БЕРЕГ", "БИДОН", "БИЛЕТ", "БИРЖА", "БЛАНК",
+        "БЛЕСК", "БЛЮДО", "БОБЕР", "БОЙНЯ", "БОКАЛ", "БОМБА", "БОРЕЦ", "БОЧКА", "БРАК", "БРЕВНО",
+        "БРОНЯ", "БУБЕН", "БУДКА", "БУКЕТ", "БУНТ", "БУРАН", "БУРЯ", "БУФЕТ", "ВАГОН", "ВАЛЬС",
+        "ВАННА", "ВЕДРО", "ВЕНОК", "ВЕРБА", "ВЕТКА", "ВЗГЛЯД", "ВЗЛЕТ", "ВЗРЫВ", "ВИЛКА", "ВИНО",
+        "ВИНТ", "ВИСКИ", "ВИХРЬ", "ВКЛАД", "ВКУС", "ВЛАГА", "ВНУК", "ВОЖДЬ", "ВОИН", "ВОЛНА",
+        "ВОЛОС", "ВОРОН", "ВОРОТА", "ВОСК", "ВРАЧ", "ВРЕД", "ВУЛКАН", "ВЫБОР", "ВЫХОД", "ВЬЮГА",
+        "ГАМАК", "ГАРАЖ", "ГВОЗДЬ", "ГЕНИЙ", "ГЕРОЙ", "ГИМН", "ГИТАРА", "ГЛАВА", "ГЛИНА", "ГЛОБУС",
+        "ГЛУБЬ", "ГНЕЗДО", "ГОЛОД", "ГОЛОС", "ГОНГ", "ГОНКА", "ГОРЛО", "ГОРОХ", "ГОРСТЬ", "ГОСТЬ",
+        "ГРАД", "ГРАНИТ", "ГРЕК", "ГРЕХ", "ГРИБ", "ГРИВА", "ГРОЗА", "ГРОМ", "ГРОТ", "ГРУЗ",
+        "ГРУНТ", "ГУБА", "ГУСЬ", "ДАТА", "ДАЧА", "ДВОР", "ДЕКОР", "ДЕЛО", "ДЕМОН", "ДИСК",
+        "ДЛИНА", "ДОБРО", "ДОГМА", "ДОЗА", "ДОЛГ", "ДОЛЯ", "ДОНОС", "ДОСКА", "ДОСУГ", "ДОЧЬ",
+        "ДРАКА", "ДРАМА", "ДРОБЬ", "ДРОЖЬ", "ДРОЗД", "ДУГА", "ДУМА", "ДУПЛО", "ДУРЬ", "ДУША",
+        "ДЫРА", "ДЮНА", "ЖАБА", "ЖАКЕТ", "ЖАЛО", "ЖАРА", "ЖГУТ", "ЖЕНА", "ЖЕСТ", "ЖЕСТЬ",
+        "ЖИВОТ", "ЖИЛА", "ЖИТЕЛЬ", "ЖУТЬ", "ЗАБОР", "ЗАКАЗ", "ЗАКАТ", "ЗАКОН", "ЗАЛП", "ЗАМАХ",
+        "ЗАПАД", "ЗАПАС", "ЗАПАХ", "ЗАПОР", "ЗАРЯ", "ЗАРЯД", "ЗАСОР", "ЗАТОР", "ЗАХОД", "ЗВЕЗДА",
+        "ЗВОН", "ЗВУК", "ЗЕБРА", "ЗЕРНО", "ЗЛАК", "ЗЛОБА", "ЗМЕЯ", "ЗНАК", "ЗНАМЯ", "ЗОНТ",
+        "ЗУБР", "ЗЫБЬ", "ИГЛА", "ИГРОК", "ИДЕАЛ", "ИДЕЯ", "ИДОЛ", "ИЗБА", "ИЗГИБ", "ИЗЮМ",
+        "ИКОНА", "ИКРА", "ИНЖИР", "ИСКРА", "ИСТОК", "ИТОГ", "ЙОГА", "КАБАН", "КАДЕР", "КАДР",
+        "КАЗНА", "КАЙФ", "КАЛАЧ", "КАМИН", "КАНАЛ", "КАНАТ", "КАНВА", "КАНОЭ", "КАНТ", "КАПЛЯ",
+        "КАПОТ", "КАРАТ", "КАРП", "КАТЕР", "КАТОК", "КАФЕ", "КАШТАН", "КАЮТА", "КВАРЦ", "КВАС",
+        "КЕДР", "КЕКС", "КЕПИ", "КЕФИР", "КИВИ", "КИНО", "КИОСК", "КИПА", "КИСТЬ", "КИТЕЛЬ",
+        "КЛАД", "КЛАН", "КЛЕВЕР", "КЛЕЙ", "КЛЕН", "КЛИЕНТ", "КЛИМАТ", "КЛИН", "КЛИП", "КЛОН",
+        "КЛОП", "КЛОУН", "КЛУБ", "КЛЮВ", "КНУТ", "КНЯЗЬ", "КОБРА", "КОВЕР", "КОВШ", "КОДЕКС",
+        "КОЖА", "КОЗА", "КОЗЕЛ", "КОКОС", "КОЛЕНО", "КОЛЕСО", "КОЛОС", "КОЛУН", "КОМАР", "КОМЕТА",
+        "КОМИКС", "КОМОД", "КОМОК", "КОМПАС", "КОМПОТ", "КОНЕЦ", "КОНУС", "КОПИЯ", "КОПНА", "КОРА",
+        "КОРД", "КОРЕНЬ", "КОРМ", "КОРМА", "КОРОБ", "КОРОНА", "КОРТ", "КОСА", "КОСМОС", "КОСТЬ",
+        "КОТЕЛ", "КОТИК", "КОФТА", "КОЧАН", "КОЧКА", "КРАБ", "КРАЙ", "КРАН", "КРАП", "КРАСА",
+        "КРЕМ", "КРЕМЛЬ", "КРЕН", "КРЕСЛО", "КРЕСТ", "КРИЗИС", "КРИК", "КРОВ", "КРОНА", "КРОСС",
+        "КРОТ", "КРОХА", "КРУГ", "КРУИЗ", "КРУПА", "КРЫЛО", "КРЫСА", "КРЮК", "КУБ", "КУБИК",
+        "КУБОК", "КУДРИ", "КУЗОВ", "КУКЛА", "КУЛАК", "КУЛИЧ", "КУЛОН", "КУЛЬТ", "КУМИР", "КУПЕ",
+        "КУПЕЦ", "КУПОЛ", "КУПОН", "КУРС", "КУРТКА", "КУСТ", "КУХНЯ", "КУЧКА", "ЛАВА", "ЛАВР",
+        "ЛАГЕРЬ", "ЛАДОНЬ", "ЛАЙНЕР", "ЛАМА", "ЛАПА", "ЛАПША", "ЛАРЕЦ", "ЛАСК", "ЛАССО", "ЛАСТ",
+        "ЛАТЫ", "ЛЕВША", "ЛЕГИОН", "ЛЕДНИК", "ЛЕДОК", "ЛЕЗВИЕ", "ЛЕКАРЬ", "ЛЕКТОР", "ЛЕКЦИЯ", "ЛЕМЕНТ",
+        "ЛЕНТА", "ЛЕОПАР", "ЛЕПТА", "ЛЕСНИК", "ЛЕСОК", "ЛЕСТЬ", "ЛЕТОК", "ЛЕТУН", "ЛИАН", "ЛИГА",
+        "ЛИДЕР", "ЛИКЕР", "ЛИЛИЯ", "ЛИМИТ", "ЛИМОН", "ЛИНИЯ", "ЛИНЗА", "ЛИПА", "ЛИРА", "ЛИСТ",
+        "ЛИТЕР", "ЛИТР", "ЛИФТ", "ЛИХОР", "ЛИЦО", "ЛОБЗИК", "ЛОГОВ", "ЛОГИК", "ЛОГИКА", "ЛОГОС",
+        "ЛОДКА", "ЛОЖЬ", "ЛОКОН", "ЛОКОТЬ", "ЛОМБАР", "ЛОМОТЬ", "ЛОПАТА", "ЛОРД", "ЛОСЬ", "ЛОТО",
+        "ЛОТОК", "ЛОТОС", "ЛОУКОС", "ЛУЖА", "ЛУНА", "ЛУНКА", "ЛУПА", "ЛУЧ", "ЛУЧИК", "ЛЫЖА",
+        "ЛЫЖИ", "ЛЫСЫЙ", "ЛЬВЯТА", "ЛЮБИМ", "ЛЮБОВЬ", "ЛЮДСКО", "ЛЮК", "ЛЮЛЬКА", "ЛЮСТРА", "ЛЯГУШ",
+        "МАГМА", "МАГНАТ", "МАГНИЙ", "МАЖОР", "МАЗИЛА", "МАЗЬ", "МАЙКА", "МАЙОР", "МАКЕТ", "МАКИЯЖ",
+        "МАКСИМ", "МАЛАХ", "МАЛЕВ", "МАЛИНА", "МАЛЕНЬ", "МАЛЫШ", "МАЛЬЧИ", "МАМАША", "МАММОН", "МАМОНТ",
+        "МАНАГЕ", "МАНГАЛ", "МАНДАТ", "МАНЕВР", "МАНЕЖ", "МАНЕРА", "МАНИФЕ", "МАНКИ", "МАННА", "МАНТИЯ",
+        "МАНУАЛ", "МАРАФ", "МАРКА", "МАРКИЗ", "МАРКС", "МАРЛЯ", "МАРМОТ", "МАРОДЁ", "МАРС", "МАРСИА",
+        "МАРТА", "МАРТИН", "МАРШ", "МАРШАЛ", "МАРШРУ", "МАСКА", "МАСКАР", "МАСКИР", "МАСЛЕ", "МАСЛИН",
+        "МАСЛО", "МАСЛЯН", "МАССА", "МАССАЖ", "МАССИВ", "МАСТЕР", "МАСТИФ", "МАСТУР", "МАСШТА", "МАТЧ",
+        "МАТЕРИ", "МАТИСС", "МАТКА", "МАТРАС", "МАТРИЦ", "МАТРОС", "МАТЧ", "МАТЧА", "МАТЧИ", "МАХОВИ",
+        "МАХРА", "МАЧТА", "МАШИНА", "МАШИНК", "МАШТАБ", "МАЯК", "МАЯТНИ", "МЕБЕЛЬ", "МЕДВЕД", "МЕДИА",
+        "МЕДИК", "МЕДИЦИ", "МЕДЛЕН", "МЕДНЫЙ", "МЕДОВЫ", "МЕДОК", "МЕДПУН", "МЕДСЕСТ", "МЕДЬ", "МЕЖДУ",
+        "МЕЗОНИ", "МЕЙКАП", "МЕЛ", "МЕЛАНХ", "МЕЛЕТ", "МЕЛИСС", "МЕЛКИЙ", "МЕЛКО", "МЕЛОВА", "МЕЛОД",
+        "МЕЛОДИ", "МЕЛОК", "МЕЛОЧЬ", "МЕЛЬ", "МЕЛЬНИ", "МЕМОРИ", "МЕНЕДЖ", "МЕНТАЛ", "МЕНТОЛ", "МЕНЮ",
+        "МЕРА", "МЕРЗЛО", "МЕРЗНУ", "МЕРЗОС", "МЕРИДИ", "МЕРКА", "МЕРКНУ", "МЕРЛО", "МЕРНЫЙ", "МЕРОПР",
+        "МЕРСИ", "МЕРТВЕ", "МЕРТВЫ", "МЕРЦАН", "МЕРЦАТ", "МЕРЧ", "МЕСИВО", "МЕСИТЬ", "МЕССА", "МЕССИЯ",
+        "МЕСТНО", "МЕСТНЫ", "МЕСТО", "МЕСТЫ", "МЕСЯЦ", "МЕСЯЧН", "МЕТАЛЛ", "МЕТАН", "МЕТАТЬ", "МЕТЕЛК",
+        "МЕТЕОР", "МЕТЕТЬ", "МЕТИС", "МЕТОД", "МЕТОДИ", "МЕТР", "МЕТРАЖ", "МЕТРИК", "МЕТРО", "МЕТРОП",
+        "МЕТЦ", "МЕХ", "МЕХАНИ", "МЕХОВИ", "МЕХОВО", "МЕХЫ", "МЕЦЕНА", "МЕЧ", "МЕЧЕВО", "МЕЧЕНЫ",
+        "МЕЧЕТ", "МЕЧЕТИ", "МЕЧЕТЬ", "МЕЧТА", "МЕЧТАЛ", "МЕЧТАТ", "МЕЧТАЮ", "МЕШАЕ", "МЕШАЛ", "МЕШАЛИ",
+        "МЕШАТ", "МЕШАЮТ", "МЕШЕНК", "МЕШЕНЬ", "МЕШКОВА", "МЕШОК", "МЕЩАН", "МИГ", "МИГАЕТ", "МИГАЛ",
+        "МИГАТ", "МИГНУТ", "МИГРАН", "МИГРИР", "МИД", "МИДИ", "МИДИЯ", "МИЗАНС", "МИЗЕР", "МИЗЕРН",
+        "МИКРО", "МИКРОБ", "МИКРОН", "МИКРОС", "МИКСТ", "МИЛ", "МИЛАЯ", "МИЛЕЙШ", "МИЛИАР", "МИЛИЦИ",
+        "МИЛЛИА", "МИЛЛИО", "МИЛЛИС", "МИЛО", "МИЛОРД", "МИЛОСТ", "МИЛЫЙ", "МИЛЬОН", "МИМ", "МИМИКР",
+        "МИМИКА", "МИМО", "МИМОЗ", "МИМОЗА", "МИНА", "МИНАРЕ", "МИНДАЛ", "МИНЕР", "МИНЕРА", "МИНИ",
+        "МИНИАТ", "МИНИМА", "МИНИСТ", "МИНК", "МИННЫЙ", "МИНОР", "МИНОРН", "МИНУС", "МИНУСО", "МИНУТА",
+        "МИНУТК", "МИНУТН", "МИНУТЫ", "МИНУЯ", "МИР", "МИРАЖ", "МИРВОЛ", "МИРЕНЫ", "МИРИТЬ", "МИРНО",
+        "МИРНЫЙ", "МИРОВО", "МИРТА", "МИС", "МИССИЯ", "МИСС", "МИСТЕР", "МИСТИК", "МИСТИФ", "МИСТРА",
+        "МИСУ", "МИТ", "МИТИНГ", "МИТРОП", "МИФ", "МИФИЧЕ", "МИФОЛО", "МИХ", "МИХАИЛ", "МИШЕЛЬ",
+        "МИШЕН", "МИШЕНЬ", "МИШКА", "МЛАДЕН", "МЛАДШИ", "МЛЕЧН", "МНЕ", "МНЕМОН", "МНЕНИЕ", "МНИМЫЙ",
+        "МНОГО", "МНОГОК", "МНОГОЛ", "МНОГОМ", "МНОГОП", "МНОГОС", "МНОГОТ", "МНОГОУ", "МНОГОЧ", "МНОГОЭ",
+        "МНОЖЕЛ", "МНОЖЕС", "МНОЖИТ", "МНОЖИТ", "МНОЖЬ", "МНУТ", "МЫ", "МЫЛО", "МЫЛЬНИ", "МЫЛЬНЫ",
+        "МЫС", "МЫСА", "МЫСЛЕЙ", "МЫСЛЕН", "МЫСЛИ", "МЫСЛИТ", "МЫСЛИЯ", "МЫСЛЬ", "МЫСЛЯМ", "МЫСЛЯТ",
+        "МЫСЛЯЩ", "МЫСОВ", "МЫТАРЬ", "МЫТИЩИ", "МЫТНИК", "МЫТО", "МЫТЬ", "МЫТЬЁ", "МЫТЬЯ", "МЫШЬ",
+        "МЫШЬЯК", "МЫШЬЯЧ", "МЫШЬЮ", "МЫШЬЯ"
+      ];
+
+      const RARE_NAMES_CITIES_COUNTRIES = [
+        "АНТОН", "АЛИСА", "БОРИС", "ДАНИЛ", "МАРАТ", "РОМАН", "ПАВЕЛ", "ЕЛЕНА", "МАРИЯ", "СОФЬЯ",
+        "НИКИТ", "АРТЁМ", "АРТЕМ", "ВАДИМ", "ГЛЕБ", "ДЕНИС", "ЕГОР", "ЗАХАР", "ИВАН", "ИЛЬЯ",
+        "КИРИЛ", "ЛЕВ", "МАКСИ", "МАРК", "МИША", "ОЛЕГ", "ПЁТР", "ПЕТР", "СЕМЁН", "СЕМЕН",
+        "ТИМУР", "ФЁДОР", "ФЕДОР", "ЭДУАР", "ЮРИЙ", "ЯКОВ", "АЛЛА", "АННА", "ВЕРА", "ГАЛЯ",
+        "ДАРЬЯ", "ДИНА", "ЕВА", "ЖАННА", "ЗЛАТА", "ЗОЯ", "ИННА", "ИРА", "КИРА", "КЛАРА",
+        "ЛАРА", "ЛИЗА", "ЛЮБА", "МАЙЯ", "МИЛА", "НИНА", "НОРА", "ОЛЬГА", "РАДА", "РОЗА",
+        "САРА", "ТАНЯ", "ТОМА", "УЛЬЯН", "ФАИНА", "ЭММА", "ЮЛИЯ", "ЯНА", "АДАМ", "АЛЕКС",
+        "АЛИК", "АМИР", "АНДРЕ", "АРИНА", "АСЛАН", "БАЙРА", "ВАЛЕР", "ВАСИЛ", "ВИКТО", "ВИТАЛ",
+        "ВЛАД", "ГЕННА", "ГЕОРГ", "ГОША", "ГРИША", "ДАВИД", "ДИМА", "ЕВГЕН", "ЖЕНЯ", "ИГОРЬ",
+        "ИЛЬДА", "ИЛЬЯС", "КАРИМ", "КАТЯ", "КОЛЯ", "КОНСТ", "КСЕНИ", "ЛЕНА", "ЛЕОН", "ЛИДИЯ",
+        "МАКСА", "МАРИН", "МАРТА", "МАРУС", "МАТВЕ", "МИЛАН", "МИРОН", "МОНИКА", "НАДЯ", "НАЗАР",
+        "НАСТА", "НИКА", "НИКИТ", "ОКСАН", "ПАША", "ПОЛИН", "РАДИК", "РАМИЛ", "РАФАЭ", "РЕНАТ",
+        "РИММА", "РУСЛА", "РУСТА", "САША", "СВЕТЛ", "СЕВА", "СЕРГЕ", "СНЕЖА", "СТАНИ", "СТЕПА",
+        "ТАИСИ", "ТАМАР", "ТАРАС", "ТИМОФ", "ТРОФИ", "УЛЯНА", "ФАТИМ", "ФИЛИП", "ЭЛЬВИ", "ЭЛЬМИ",
+        "ЮРА", "ЯРОСЛ",
+        "МИНСК", "ПАРИЖ", "ТОКИО", "ПЕКИН", "ТОМСК", "ПЕРМЬ", "КУРСК", "АСТАНА", "МОСКВА", "БЕРЛИН",
+        "ЛОНДОН", "МАДРИД", "АФИНЫ", "ПРАГА", "СЕУЛ", "ДЕЛИ", "КАИР", "ОМСК", "ОРЁЛ", "ОРЕЛ",
+        "СОЧИ", "ЯЛТА", "ТУЛА", "УФА", "КИЕВ", "БАКУ", "РИМ", "ВЕНА", "БРАТСК", "БРЯНСК",
+        "ВОЛГА", "ВОЛОГ", "ВОРОН", "ЕЛЕЦ", "ИРКУТ", "КАЗАН", "КАЛУГ", "КЕМЕР", "КИРОВ", "КРАСН",
+        "КУРГА", "ЛИПЕЦ", "МАГАД", "МУРМА", "НОВОС", "НОРИЛ", "ПЕНЗА", "ПСКОВ", "РОСТО", "РЯЗАН",
+        "САМАР", "САРАТ", "СМОЛЕ", "ТАМБОВ", "ТВЕРЬ", "ТЮМЕН", "УЛЬЯН", "ХАБАР", "ЧЕЛЯБ", "ЧИТА",
+        "ЭЛИСТ", "ЮЖНОС", "ЯКУТС", "ЯРОСЛ", "АЛМАТ", "БИШКЕ", "ДУШАН", "ТАШКЕ", "АШХАБ", "ТБИЛИ",
+        "ЕРЕВА", "КИШИН", "РИГА", "ТАЛЛИ", "ВИЛЬН", "ВАРША", "БУДАП", "БУХАР", "СОФИЯ", "БЕЛГР",
+        "ЗАГРЕ", "ЛЮБЛЯ", "СКОПЬ", "ТИРАН", "АМСТЕ", "БРЮСС", "ЛЮКСЕ", "ЛИССА", "ДУБЛИ", "КОПЕН",
+        "ОСЛО", "СТОКГ", "ХЕЛЬС", "РЕЙКЬ", "БЕРН", "ЖЕНЕВ", "ЦЮРИХ", "МИЛАН", "НЕАПО", "ВЕНЕЦ",
+        "БАРСЕ", "СЕВИЛ", "ВАЛЕН", "ПОРТУ", "МАРСЕ", "ЛИОН", "НИЦЦА", "БОРДО", "ГАМБУ", "МЮНХЕ",
+        "ФРАНК", "КЁЛЬН", "КЕЛЬН", "ДРЕЗД", "ЛЕЙПЦ", "ШТУТГ", "ГАННО", "БРЕМЕ", "ДОРТМ", "ЭССЕН",
+        "КИТАЙ", "ИНДИЯ", "ЛИВАН", "ЙЕМЕН", "КАТАР", "НЕПАЛ", "КЕНИЯ", "ЛИВИЯ", "ТУНИС", "СУДАН",
+        "НИГЕР", "АЛЖИР", "ЧЕХИЯ", "ДАНИЯ", "КОРЕЯ", "ЧИЛИ", "ПЕРУ", "КУБА", "ИРАК", "ИРАН",
+        "ОМАН", "ГАНА", "МАЛИ", "ЧАД", "ТОГО", "БЕНИН", "ГАБОН", "КОНГО", "АНГОЛ", "ЗАМБИ",
+        "МАРОК", "ШВЕЦИ", "ИТАЛИ", "ФРАНЦ", "ГРЕЦИ", "ПОЛЬШ", "СЕРБИ", "ХОРВА", "ШВЕЙЦ", "ЭСТОН",
+        "ЛАТВИ", "ЛИТВА", "НОРВЕ", "ФИНЛЯ", "ИРЛАН", "ИСПАНИ", "ПОРТУГ", "РУМЫНИ", "БОЛГАР", "ВЕНГРИ",
+        "АВСТРИ", "БЕЛЬГИ", "НИДЕРЛ", "СЛОВАК", "СЛОВЕН", "БРАЗИЛ", "АРГЕНТ", "МЕКСИК", "КАНАДА", "ЯПОНИЯ",
+        "ТАИЛАН", "ВЬЕТНА", "МАЛАЙЗ", "ИНДОНЕ", "ФИЛИПП", "АВСТРА", "ЕГИПЕ", "БЕЛАР", "УКРАИ", "ГРУЗИ",
+        "АРМЕН", "АЗЕРБ", "КАЗАХ", "УЗБЕК", "ТУРКМ", "КЫРГЫ", "ТАДЖИ", "МОЛДО", "БОСНИ", "ЧЕРНО",
+        "АЛБАН", "СЕВЕРН", "КИПР", "МАЛЬТ", "ЛЮКСЕМ", "ГЕРМАН", "ЛИХТЕ", "МОНАК", "АНДОР", "САНМА",
+        "ВАТИК", "ВЕЛИК", "ИСЛАН", "США", "ГВАТЕ", "БЕЛИЗ", "САЛЬВ", "ГОНДУ", "НИКАР", "КОСТАР",
+        "ПАНАМ", "ЯМАЙК", "ГАИТИ", "ДОМИН", "БАГАМ", "БАРБА", "ТРИНИ", "ГРЕНА", "СЕНТЛ", "СЕНТВ",
+        "АНТИГ", "КОЛУМ", "ВЕНЕС", "ГАЙАН", "СУРИН", "ЭКВАД", "БОЛИВ", "УРУГВ", "ПАРАГ", "ЮЖНЫЙ",
+        "ЭФИОП", "ЭРИТР", "ДЖИБУ", "СОМАЛ", "УГАНД", "ТАНЗА", "РУАНД", "БУРУН", "ЭКВАТ", "КАМЕР",
+        "ЦАР", "БУРКИ", "СЕНЕГ", "ГАМБИ", "ГВИНЕ", "СЬЕРР", "ЛИБЕР", "КОТДИ", "МАВРИ", "КАБОВ",
+        "САНТО", "ЗИМБА", "МАЛАВ", "МОЗАМ", "НАМИБ", "БОТСВ", "ЮАР", "ЛЕСОТ", "ЭСВАТ", "МАДАГ",
+        "КОМОР", "СЕЙШЕ", "ТУРЦИ", "СИРИЯ", "ИЗРАИ", "ПАЛЕС", "ИОРДА", "САУДО", "КУВЕЙ", "БАХРЕ",
+        "ОАЭ", "АФГАН", "ПАКИС", "БУТАН", "БАНГЛ", "ШРИЛА", "МАЛЬД", "МОНГО", "КНДР", "ЮЖНАЯ",
+        "ЯПОНИ", "ТАЙВА", "ВЬЕТН", "МЬЯНМ", "МАЛАЙ", "СИНГА", "ИНДОН", "ФИЛИП", "БРУНЕ", "ВОСТОЧ",
+        "АВСТР", "НОВАЯ", "ПАПУА", "ФИДЖИ", "СОЛОМ", "ВАНУА", "САМОА", "ТОНГА", "ТУВАЛ", "НАУРУ",
+        "КИРИБ", "МАРША", "МИКРО", "ПАЛАУ"
+      ];
+
+      const RARE_ONLY_WORDS = [
+        "АБАЖУР", "АБЗАЦ", "АБОРИ", "АБСУРД", "АВАНГА", "АВАНС", "АВАНТЮ", "АВАРИЯ", "АВГУСТ", "АВИАЦ",
+        "АВРАЛ", "АВТОБУ", "АВТОМА", "АВТОМО", "АВТОНО", "АВТОР", "АВТОРИ", "АВТОРС", "АГЕНТ", "АГЕНТУ",
+        "АГРЕСС", "АГРОНО", "АДВОКА", "АДМИНИ", "АДМИРА", "АДРЕС", "АДРЕСА", "АЗАРТ", "АЗАРТН", "АЗБУКА",
+        "АЗИАТ", "АЗОТ", "АИСТ", "АКАДЕМ", "АКАЦИЯ", "АКВАЛА", "АКВАРИ", "АККОРД", "АККРЕД", "АККУМУ",
+        "АККУРА", "АКРОБА", "АКТ", "АКТЁР", "АКТЕР", "АКТИВН", "АКТИВИ", "АКТИВ", "АКТИВЫ", "АКТЁРС",
+        "АКТЕРС", "АКТИРОВ", "АКЦИЯ", "АКЦИИ", "АКЦИОН", "АЛАБАМ", "АЛАРМ", "АЛГОРИ", "АЛЛЕГР", "АЛЛЕЯ",
+        "АЛЛЕРГ", "АЛМАЗН", "АЛТАРЬ", "АЛФАВИ", "АЛХИМИ", "АЛЬБАТ", "АЛЬБОМ", "АЛЬПИН", "АЛЬТ", "АЛЬТЕР",
+        "АЛЬЯНС", "АМАЗОН", "АМБАР", "АМБИЦИ", "АМБРА", "АМБУЛА", "АМЕБА", "АМЕРИК", "АМЕТИС", "АММИАК",
+        "АМНИСТ", "АМОРТИ", "АМПАЙР", "АМПЕР", "АМПЛИТ", "АМПУЛА", "АМУЛЕТ", "АМУНИЦ", "АНАЛИЗ", "АНАЛИТ",
+        "АНАЛОГ", "АНАЛОГИ", "АНАНАС", "АНАРХИ", "АНАТОМ", "АНГАРН", "АНГЕЛЬ", "АНГЛИЙ", "АНГЛИЧ", "АНЕКДО",
+        "АНЕМИЯ", "АНЕСТЕ", "АНКЕР", "АНКЕТА", "АНКЛАВ", "АННЕКК", "АННОТА", "АННУЛИ", "АНОД", "АНОМАЛ",
+        "АНОНИМ", "АНОНСН", "АНСАМБ", "АНТАРК", "АНТЕНН", "АНТИБИ", "АНТИКВ", "АНТИЛО", "АНТИПА", "АНТИСЕ",
+        "АНТИТЕ", "АНТИЧН", "АНТОЛО", "АНТРАК", "АНТРОП", "АНФАС", "АНЧОУС", "АПАРТА", "АПАТИЯ", "АПЕЛЛЯ",
+        "АПЕЛЬС", "АПЕНДИ", "АПЕРИТ", "АППЕТИ", "АППЛЕТ", "АППОРТ", "АПРЕЛЬ", "АПРИОР", "АПРОБА", "АПТЕКА",
+        "АПТЕЧН", "АРАБ", "АРАБСК", "АРАХИС", "АРБИТР", "АРБУЗН", "АРГАМА", "АРГОН", "АРГУМЕ", "АРЕНДА",
+        "АРЕСТ", "АРЕСТАН", "АРИСТО", "АРИФМЕ", "АРКАДА", "АРКАНН", "АРМЕЙС", "АРМИЯ", "АРМИИ", "АРМОТУ",
+        "АРНИКА", "АРОМАТ", "АРПА", "АРСЕНА", "АРСИН", "АРТЕФА", "АРТИКЛ", "АРТИКУ", "АРТИСТ", "АРТРИТ",
+        "АРФА", "АРХЕОЛ", "АРХИВН", "АРХИПЕ", "АРХИТЕ", "АРХОНТ", "АСКАРИ", "АСКЕТ", "АСКЕТИ", "АСПЕКТ",
+        "АСПИРА", "АССАМБ", "АССЕСС", "АССИГН", "АССИСТ", "АССОЦИ", "АССОРТ", "АСТАТ", "АСТМА", "АСТМАТ",
+        "АСТРАЛ", "АСТРОЛ", "АСТРОН", "АСФАЛЬ", "АТАКА", "АТАКОВА", "АТАМАН", "АТЕИСТ", "АТЕЛЬЕ", "АТЛАНТ",
+        "АТЛАСН", "АТЛЕТ", "АТЛЕТИ", "АТМОСФ", "АТОЛЛН", "АТОМН", "АТОМНЫ", "АТРАКЦ", "АТРИБУ", "АТРОФИ",
+        "АТТАШЕ", "АТТЕСТ", "АУДИЕН", "АУДИОЗ", "АУДИОМ", "АУДИТ", "АУДИТО", "АУКЦИО", "АУРАЛ", "АУТСАЙ",
+        "АФЕРИС", "АФЕРА", "АФИНС", "АФОРИЗ", "АФРИКА", "АХИЛЛЕ", "АХРОМА", "АЦТЕК", "АЭРАЦИ", "АЭРОБИ",
+        "АЭРОДР", "АЭРОЗО", "АЭРОПО", "АЭРОСЪ", "АЭРОФЛ", "БАБАЙК", "БАБИН", "БАБКИ", "БАБНИК", "БАБУИН",
+        "БАБУШК", "БАГАЖН", "БАГРЕЦ", "БАГРОВ", "БАДМИН", "БАЗАЛЬ", "БАЗАРН", "БАЗИЛИ", "БАЗИСН", "БАЙДАР",
+        "БАЙК", "БАЙКЕР", "БАК", "БАКАЛА", "БАКЕНБ", "БАКИНЦ", "БАКЛАЖ", "БАКТЕР", "БАЛАГ", "БАЛАЛА",
+        "БАЛАНС", "БАЛДАХ", "БАЛЕРИН", "БАЛЕТН", "БАЛКОН", "БАЛЛАД", "БАЛЛАС", "БАЛЛЕТ", "БАЛЛОН", "БАЛЛЬН",
+        "БАЛОВА", "БАЛЬЗА", "БАЛЬНЕ", "БАМБУК", "БАНАЛ", "БАНАЛЬ", "БАНАНН", "БАНДАЖ", "БАНДИТ", "БАНК",
+        "БАНКЕТ", "БАНКИР", "БАНКНО", "БАНКОМ", "БАНКРО", "БАННЫЙ", "БАНЩИК", "БАОБАБ", "БАРАБ", "БАРАБА",
+        "БАРАКН", "БАРАН", "БАРАНИ", "БАРАНО", "БАРБАР", "БАРБЕР", "БАРДОВ", "БАРЕЛЬ", "БАРЕТТ", "БАРЖА",
+        "БАРИЙ", "БАРИК", "БАРИТО", "БАРКАС", "БАРМЕН", "БАРОКК", "БАРОМ", "БАРОНЕ", "БАРОНН", "БАРРИК",
+        "БАРСУК", "БАРХАТ", "БАРЬЕР", "БАСКЕТ", "БАСНЯ", "БАССЕЙ", "БАСТИО", "БАТАЛ", "БАТАЛЬ", "БАТАРЕ",
+        "БАТИСК", "БАТОНН", "БАТТЛ", "БАХИЛ", "БАХРОМ", "БАХЧА", "БАШЕНН", "БАШКИР", "БАШМАК", "БАШНЯ",
+        "БДИТЕЛ", "БЕГ", "БЕГАЕТ", "БЕГАЛ", "БЕГАЛИ", "БЕГАТ", "БЕГАЮТ", "БЕГЕМО", "БЕГЛЕЦ", "БЕГЛО",
+        "БЕГЛЫЙ", "БЕГОВО", "БЕГУН", "БЕГУНЫ", "БЕГУТ", "БЕДА", "БЕДЛАМ", "БЕДНЕТ", "БЕДНО", "БЕДНОС",
+        "БЕДНЫЙ", "БЕДНЯК", "БЕДРО", "БЕДСТВ", "БЕЖАЛ", "БЕЖАЛА", "БЕЖАЛИ", "БЕЖАЛО", "БЕЖАТ", "БЕЖАТЬ",
+        "БЕЖЕВЫ", "БЕЖЕНЕ", "БЕЖИТ", "БЕЖУ", "БЕЗ", "БЕЗАЛА", "БЕЗБЕД", "БЕЗБОЖ", "БЕЗБОЛ", "БЕЗБРА",
+        "БЕЗВЕЗ", "БЕЗВЕС", "БЕЗВЕТ", "БЕЗВИН", "БЕЗВКУ", "БЕЗВЛА", "БЕЗВОД", "БЕЗВОЛ", "БЕЗВРЕ", "БЕЗВЫХ",
+        "БЕЗГЛА", "БЕЗГНЕ", "БЕЗГОЛ", "БЕЗГОР", "БЕЗГРА", "БЕЗГРЕ", "БЕЗДНА", "БЕЗДОМ", "БЕЗДОН", "БЕЗДОТ",
+        "БЕЗДУХ", "БЕЗДУШ", "БЕЗДЫХ", "БЕЗЖАЛ", "БЕЗЖИЗ", "БЕЗЗАБ", "БЕЗЗАК", "БЕЗЗАП", "БЕЗЗАЩ", "БЕЗЗВЕ",
+        "БЕЗЗЕМ", "БЕЗЗЛО", "БЕЗЗНА", "БЕЗЗУБ", "БЕЗИНТ", "БЕЗИСК", "БЕЗИСХ", "БЕЗЛИК", "БЕЗЛИЧ", "БЕЗЛЮД",
+        "БЕЗМЕР", "БЕЗМОЛ", "БЕЗНАД", "БЕЗНАЛ", "БЕЗНРА", "БЕЗОБЛ", "БЕЗОПА", "БЕЗОТЛ", "БЕЗОТМ", "БЕЗОТН",
+        "БЕЗОТР", "БЕЗОТЧ", "БЕЗОШИ", "БЕЗПАМ", "БЕЗПЕЧ", "БЕЗПЛА", "БЕЗПОЛ", "БЕЗПОМ", "БЕЗПОР", "БЕЗПРА",
+        "БЕЗПРЕ", "БЕЗПРИ", "БЕЗПРО", "БЕЗРАБ", "БЕЗРАД", "БЕЗРАС", "БЕЗРЕЗ", "БЕЗРИС", "БЕЗРОД", "БЕЗРУК",
+        "БЕЗСИЛ", "БЕЗСЛА", "БЕЗСЛЕ", "БЕЗСЛО", "БЕЗСМЕ", "БЕЗСМЫ", "БЕЗСНЕ", "БЕЗСОН", "БЕЗСПО", "БЕЗСРА",
+        "БЕЗСТИ", "БЕЗСТР", "БЕЗСТЫ", "БЕЗСУД", "БЕЗТАЛ", "БЕЗТЕМ", "БЕЗТОЛ", "БЕЗТОР", "БЕЗТРЁ", "БЕЗТРЕ",
+        "БЕЗУДЁ", "БЕЗУДЕ", "БЕЗУКО", "БЕЗУМА", "БЕЗУМИ", "БЕЗУМН", "БЕЗУМЦ", "БЕЗУПР", "БЕЗХИТ", "БЕЗХОЗ",
+        "БЕЗЦВЕ", "БЕЗЦЕЛ", "БЕЗЦЕН", "БЕЗЦЕР", "БЕЗЧЕЛ", "БЕЗЧЕСТ", "БЕЗЧИН", "БЕЗЧУВ", "БЕЗШУМ", "БЕЗЪЯЗ",
+        "БЕЙКЕР", "БЕЙСБО", "БЕК", "БЕКЕТ", "БЕЛГ", "БЕЛГОР", "БЕЛИЗН", "БЕЛИК", "БЕЛИЛА", "БЕЛИТЬ",
+        "БЕЛКА", "БЕЛКИ", "БЕЛКОВ", "БЕЛЛЕТ", "БЕЛОК", "БЕЛОРУ", "БЕЛОСН", "БЕЛОЦВ", "БЕЛШИ", "БЕЛЫЕ",
+        "БЕЛЫЙ", "БЕЛЬЕ", "БЕЛЬЁ", "БЕЛЬГИ", "БЕЛЬМА", "БЕЛЬЭТ", "БЕЛЯК", "БЕМЕ", "БЕНГАЛ", "БЕНЕФИ",
+        "БЕНЗИН", "БЕНЗОК", "БЕНЗОЛ", "БЕНЗОП", "БЕНЗОС", "БЕРБЕР", "БЕРГАМ", "БЕРДАН", "БЕРЕГ", "БЕРЕГА",
+        "БЕРЕГИ", "БЕРЕГО", "БЕРЕГЛ", "БЕРЕЖЛ", "БЕРЕЖН", "БЕРЕЗА", "БЕРЕЗК", "БЕРЕЗН", "БЕРЕЗЯ", "БЕРЕЙТ",
+        "БЕРЕК", "БЕРЕНД", "БЕРЕР", "БЕРЁЗ", "БЕРЁЗК", "БЕРЁЗН", "БЕРЕТ", "БЕРЕТА", "БЕРЕТК", "БЕРЁТ",
+        "БЕРЁТЕ", "БЕРЁШЬ", "БЕРИНГ", "БЕРИЙ", "БЕРКУТ", "БЕРЛИН", "БЕРЛОГ", "БЕРМУД", "БЕРНАР", "БЕРЦЫ",
+        "БЕС", "БЕСЕДА", "БЕСЕДН", "БЕСЕДО", "БЕСИТЬ", "БЕСИТ", "БЕСИТС", "БЕСИЛА", "БЕСКОН", "БЕСКРА",
+        "БЕСКРО", "БЕСКРЫ", "БЕСКУЛ", "БЕСПАМ", "БЕСПЕЧ", "БЕСПЛА", "БЕСПЛО", "БЕСПОД", "БЕСПОК", "БЕСПОЛ",
+        "БЕСПОМ", "БЕСПОР", "БЕСПОЩ", "БЕСПРА", "БЕСПРЕ", "БЕСПРИ", "БЕСПРО", "БЕСПУТ", "БЕССЕР", "БЕССИЛ",
+        "БЕССЛА", "БЕССЛЕ", "БЕССЛО", "БЕССМЕ", "БЕССМЫ", "БЕССНЕ", "БЕССОН", "БЕССПО", "БЕССРА", "БЕССРО",
+        "БЕСССТ", "БЕССУД", "БЕССЫС", "БЕСТСЕ", "БЕСТЬ", "БЕСЦЕН", "БЕСЦЕР", "БЕСЧАС", "БЕСЧЕЛ", "БЕСЧЕСТ",
+        "БЕСЧИН", "БЕСЧУВ", "БЕСШУМ", "БЕТА", "БЕТАТ", "БЕТОН", "БЕТОНН", "БЕТОНО", "БЕШЕНС", "БЕШЕНЫ",
+        "БИАТЛО", "БИБЛИО", "БИБЛИЯ", "БИБЛ", "БИВЕНЬ", "БИЗНЕС", "БИЗОН", "БИКЕР", "БИЛАЙН", "БИЛЕТ",
+        "БИЛЕТА", "БИЛЕТИ", "БИЛЕТН", "БИЛЬЯР", "БИНАРН", "БИНТ", "БИНТА", "БИНТИК", "БИНТОВ", "БИОГРА",
+        "БИОЛОГ", "БИОМАС", "БИОМЕТ", "БИОНИ", "БИОПСИ", "БИОРИТ", "БИОСИН", "БИОТОП", "БИОХИМ", "БИОЭНЕ",
+        "БИРЖА", "БИРЖЕВ", "БИРЮЗ", "БИРЮЗА", "БИСКВИ", "БИСЕР", "БИСЕРН", "БИТВА", "БИТВЫ", "БИТКОИ",
+        "БИТОК", "БИТОЧ", "БИЦЕПС", "БЛАГ", "БЛАГА", "БЛАГЕ", "БЛАГО", "БЛАГОД", "БЛАГОЖ", "БЛАГОН",
+        "БЛАГОП", "БЛАГОР", "БЛАГОС", "БЛАГОТ", "БЛАГОУ", "БЛАГОЧ", "БЛАГОШ", "БЛАЖЕН", "БЛАНК", "БЛАНКА",
+        "БЛАНКЕ", "БЛАНШ", "БЛЕДНО", "БЛЕДНЫ", "БЛЕКЛЫ", "БЛЕСК", "БЛЕСКА", "БЛЕСНА", "БЛЕСНУ", "БЛЕСТЯ",
+        "БЛИЖАЙ", "БЛИЖЕ", "БЛИЗ", "БЛИЗЕХ", "БЛИЗК", "БЛИЗКИ", "БЛИЗКО", "БЛИЗНЕ", "БЛИЗОК", "БЛИЗОС",
+        "БЛИН", "БЛИНА", "БЛИНДА", "БЛИНИК", "БЛИНК", "БЛИНН", "БЛИНОЧ", "БЛИНЧ", "БЛИНЧИ", "БЛИНЬЯ",
+        "БЛИЦ", "БЛИЦКР", "БЛОГ", "БЛОГА", "БЛОГЕР", "БЛОК", "БЛОКАД", "БЛОКИР", "БЛОКНО", "БЛОКПО",
+        "БЛОНДИ", "БЛОХА", "БЛОХИ", "БЛУД", "БЛУДНИ", "БЛУДНЫ", "БЛУЖАЕ", "БЛУЖДА", "БЛУЗА", "БЛУЗКА",
+        "БЛУЗОН", "БЛЮДО", "БЛЮДА", "БЛЮДЦЕ", "БЛЮЗ", "БЛЮЗМЕ", "БОБ", "БОБА", "БОБЁР", "БОБЕР",
+        "БОБОВЫ", "БОБРИК", "БОБРОВ", "БОГАТ", "БОГАТА", "БОГАТЕ", "БОГАТО", "БОГАТЫ", "БОГАТЪ", "БОГЕМА",
+        "БОГЕМН", "БОГИНЯ", "БОГОСЛ", "БОГОВ", "БОГОХУ", "БОДРО", "БОДРОС", "БОДРЫЙ", "БОДРЯТ", "БОЕВИК",
+        "БОЕВОЙ", "БОЕЦ", "БОЙ", "БОЙКА", "БОЙКИЙ", "БОЙКО", "БОЙКОТ", "БОЙНЯ", "БОКАЛ", "БОКАЛА",
+        "БОКАЛЬ", "БОКОВ", "БОКОВА", "БОКОВО", "БОКОВЫ", "БОКС", "БОКСА", "БОКСЁР", "БОКСЕР", "БОЛЕЕ",
+        "БОЛЕЗН", "БОЛЕЛ", "БОЛЕЛА", "БОЛЕЛИ", "БОЛЕЛО", "БОЛЕРО", "БОЛЕТЬ", "БОЛЕТ", "БОЛЕЮТ", "БОЛЕЮЩ",
+        "БОЛОТ", "БОЛОТА", "БОЛОТИ", "БОЛОТН", "БОЛОТО", "БОЛТ", "БОЛТАЕ", "БОЛТАЛ", "БОЛТАН", "БОЛТАТ",
+        "БОЛТАЮ", "БОЛТИК", "БОЛТОВ", "БОЛТУН", "БОЛЬ", "БОЛЬНИ", "БОЛЬНО", "БОЛЬНЫ", "БОЛЬША", "БОЛЬШЕ",
+        "БОЛЬШИ", "БОЛЬШО", "БОЛЬШУ", "БОМБ", "БОМБА", "БОМБАР", "БОМБЕЖ", "БОМБЕР", "БОМБЁР", "БОМБИЛ",
+        "БОМБИТ", "БОМБОЙ", "БОМБОУ", "БОМБОШ", "БОМЖ", "БОМЖИ", "БОМЖА", "БОНБОН", "БОНД", "БОНДАЖ",
+        "БОНДИН", "БОНУС", "БОНУСА", "БОНУСН", "БОР", "БОРА", "БОРД", "БОРДАК", "БОРДЁР", "БОРДЮР",
+        "БОРЕЦ", "БОРЗ", "БОРЗАЯ", "БОРЗО", "БОРЗЫЙ", "БОРИС", "БОРМАШ", "БОРНЫЙ", "БОРОВ", "БОРОДА",
+        "БОРОДИ", "БОРОДО", "БОРОЗД", "БОРОН", "БОРОНА", "БОРОНИ", "БОРОТЬ", "БОРОТС", "БОРТ", "БОРТА",
+        "БОРТОВ", "БОРТПР", "БОРТРА", "БОРЩ", "БОРЩА", "БОРЩИ", "БОСИКО", "БОСИК", "БОСС", "БОССА",
+        "БОССЫ", "БОТАНИ", "БОТИНО", "БОТСАД", "БОТУЛИ", "БОЧКА", "БОЧКИ", "БОЧКО", "БОЧОНО", "БОЯЗНЬ",
+        "БОЯРИН", "БОЯРС", "БОЯТСЯ"
+      ];
+
+      function normalizeWord(str) {
+        return String(str || "")
+          .toUpperCase()
+          .replace(/Ё/g, "Е")
+          .replace(/[^А-Я]/g, "");
+      }
+
+      const FIVE_REGEX = /^[А-Я]{5}$/;
+
+      function filterFiveLetterRealWords(arr) {
+        const seen = new Set();
+        const out = [];
+        for (const item of arr) {
+          const w = normalizeWord(item);
+          if (FIVE_REGEX.test(w) && !seen.has(w)) {
+            seen.add(w);
+            out.push(w);
+          }
+        }
+        return out;
+      }
+
+      const easyList = filterFiveLetterRealWords(EASY_WORDS);
+      const commonHardList = filterFiveLetterRealWords(COMMON_AND_HARD_WORDS);
+      const rareNamesGeoList = filterFiveLetterRealWords([
+        ...RARE_NAMES_CITIES_COUNTRIES,
+        ...RARE_ONLY_WORDS
+      ]);
+
+      const pools = {
+        easy: easyList,
+        base: Array.from(new Set([...easyList, ...commonHardList])),
+        hard: Array.from(new Set([...rareNamesGeoList, ...commonHardList.filter(w => !easyList.includes(w))]))
+      };
+
+      const validDictionary = new Set([
+        ...pools.easy,
+        ...pools.base,
+        ...pools.hard
+      ]);
+
+      const KB_ROWS = [
+        ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З", "Х", "Ъ"],
+        ["Ф", "Ы", "В", "А", "П", "Р", "О", "Л", "Д", "Ж", "Э"],
+        ["Я", "Ч", "С", "М", "И", "Т", "Ь", "Б", "Ю", "BACKSPACE"]
+      ];
+
+      const EN_TO_RU = {
+        q: "Й", w: "Ц", e: "У", r: "К", t: "Е", y: "Н", u: "Г", i: "Ш", o: "Щ", p: "З", "[": "Х", "]": "Ъ",
+        a: "Ф", s: "Ы", d: "В", f: "А", g: "П", h: "Р", j: "О", k: "Л", l: "Д", ";": "Ж", "'": "Э",
+        z: "Я", x: "Ч", c: "С", v: "М", b: "И", n: "Т", m: "Ь", ",": "Б", ".": "Ю"
+      };
+
+      const DIFF_NAMES = {
+        easy: "Лёгкий",
+        base: "Базовый",
+        hard: "Тяжёлый"
+      };
+
+      const ROWS = 6;
+      const COLS = 5;
+
+      const state = {
+        difficulty: "base",
+        targetWord: "",
+        guesses: [],
+        currentGuess: "",
+        gameOver: false,
+        won: false,
+        usedWordsByDiff: {
+          easy: [],
+          base: [],
+          hard: []
+        },
+        stats: {
+          played: 0,
+          won: 0,
+          streak: 0,
+          maxStreak: 0
+        },
+        lightTheme: false
+      };
+
+      const boardEl = document.getElementById("board");
+      const keyboardEl = document.getElementById("keyboard");
+      const toastEl = document.getElementById("toast");
+      const difficultyBtn = document.getElementById("difficultyBtn");
+      const difficultyMenu = document.getElementById("difficultyMenu");
+      const difficultyLabel = document.getElementById("difficultyLabel");
+      const streakBtn = document.getElementById("streakBtn");
+      const streakValueEl = document.getElementById("streakValue");
+      const statsBtn = document.getElementById("statsBtn");
+      const newWordBtn = document.getElementById("newWordBtn");
+      const themeSwitch = document.getElementById("themeSwitch");
+      const themeIcon = document.getElementById("themeIcon");
+      const submitBtn = document.getElementById("submitBtn");
+      const infoBtn = document.getElementById("infoBtn");
+      const statsModal = document.getElementById("statsModal");
+      const infoModal = document.getElementById("infoModal");
+      const nextFromModalBtn = document.getElementById("nextFromModalBtn");
+
+      let toastTimer = null;
+
+      function triggerHop(el) {
+        if (!el) return;
+        el.classList.remove("is-hopping");
+        void el.offsetWidth;
+        el.classList.add("is-hopping");
+        setTimeout(() => {
+          el.classList.remove("is-hopping");
+        }, 380);
+      }
+
+      function showToast(msg, duration = 1700) {
+        clearTimeout(toastTimer);
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hide", "show");
+        void toastEl.offsetWidth;
+        toastEl.classList.add("show");
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+          toastEl.classList.add("hide");
+        }, duration);
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem("wordle_ru_5_prefs", JSON.stringify({
+            difficulty: state.difficulty,
+            stats: state.stats,
+            lightTheme: state.lightTheme
+          }));
+        } catch (e) {}
+      }
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem("wordle_ru_5_prefs");
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.difficulty && pools[parsed.difficulty]) {
+            state.difficulty = parsed.difficulty;
+          }
+          if (parsed && parsed.stats) {
+            state.stats = {
+              played: Number(parsed.stats.played) || 0,
+              won: Number(parsed.stats.won) || 0,
+              streak: Number(parsed.stats.streak) || 0,
+              maxStreak: Number(parsed.stats.maxStreak) || 0
+            };
+          }
+          if (parsed && typeof parsed.lightTheme === "boolean") {
+            state.lightTheme = parsed.lightTheme;
+          }
+        } catch (e) {}
+      }
+
+      function applyTheme() {
+        document.body.classList.toggle("light-theme", state.lightTheme);
+        themeIcon.textContent = state.lightTheme ? "☀️" : "🌙";
+      }
+
+      function pickWordForDifficulty(diff) {
+        const list = pools[diff] || pools.base;
+        let used = state.usedWordsByDiff[diff] || [];
+        let available = list.filter(w => !used.includes(w));
+        if (available.length === 0) {
+          used = state.targetWord ? [state.targetWord] : [];
+          available = list.filter(w => !used.includes(w));
+          if (available.length === 0) {
+            available = list;
+            used = [];
+          }
+        }
+        const chosen = available[Math.floor(Math.random() * available.length)];
+        used.push(chosen);
+        state.usedWordsByDiff[diff] = used;
+        return chosen;
+      }
+
+      function buildBoard() {
+        boardEl.innerHTML = "";
+        for (let r = 0; r < ROWS; r++) {
+          const rowEl = document.createElement("div");
+          rowEl.className = "board-row";
+          rowEl.dataset.row = String(r);
+          for (let c = 0; c < COLS; c++) {
+            const tileEl = document.createElement("div");
+            tileEl.className = "tile";
+            tileEl.dataset.row = String(r);
+            tileEl.dataset.col = String(c);
+            rowEl.appendChild(tileEl);
+          }
+          boardEl.appendChild(rowEl);
+        }
+      }
+
+      function buildKeyboard() {
+        keyboardEl.innerHTML = "";
+        KB_ROWS.forEach(row => {
+          const rowEl = document.createElement("div");
+          rowEl.className = "kb-row";
+          row.forEach(keyCode => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "key hop-on-click";
+            if (keyCode === "BACKSPACE") {
+              btn.classList.add("backspace-key");
+              btn.dataset.key = "BACKSPACE";
+              btn.setAttribute("aria-label", "Удалить букву");
+              btn.textContent = "⌫";
+            } else {
+              btn.dataset.key = keyCode;
+              btn.textContent = keyCode;
+            }
+            btn.addEventListener("click", () => {
+              triggerHop(btn);
+              if (keyCode === "BACKSPACE") {
+                handleBackspace();
+              } else {
+                handleLetter(keyCode);
+              }
+            });
+            rowEl.appendChild(btn);
+          });
+          keyboardEl.appendChild(rowEl);
+        });
+      }
+
+      function evaluateGuess(guess, target) {
+        const res = Array(COLS).fill("absent");
+        const targetChars = target.split("");
+        const guessChars = guess.split("");
+        const remaining = {};
+
+        for (let i = 0; i < COLS; i++) {
+          if (guessChars[i] === targetChars[i]) {
+            res[i] = "correct";
+            targetChars[i] = null;
+          }
+        }
+
+        for (let i = 0; i < COLS; i++) {
+          if (res[i] !== "correct" && targetChars[i] !== null) {
+            const ch = targetChars[i];
+            remaining[ch] = (remaining[ch] || 0) + 1;
+          }
+        }
+
+        for (let i = 0; i < COLS; i++) {
+          if (res[i] === "absent") {
+            const ch = guessChars[i];
+            if (remaining[ch] && remaining[ch] > 0) {
+              res[i] = "present";
+              remaining[ch] -= 1;
+            }
+          }
+        }
+
+        return res;
+      }
+
+      function renderBoard(animateRowIndex = -1) {
+        for (let r = 0; r < ROWS; r++) {
+          const guess = state.guesses[r];
+          const isCurrentRow = r === state.guesses.length && !state.gameOver;
+          const activeText = isCurrentRow ? state.currentGuess : "";
+          const evalStates = guess ? evaluateGuess(guess, state.targetWord) : null;
+
+          for (let c = 0; c < COLS; c++) {
+            const tile = boardEl.querySelector(`.tile[data-row="${r}"][data-col="${c}"]`);
+            if (!tile) continue;
+
+            tile.className = "tile";
+            let letter = "";
+
+            if (guess) {
+              letter = guess[c] || "";
+              tile.classList.add(`state-${evalStates[c]}`);
+              if (r === animateRowIndex) {
+                tile.classList.add("reveal");
+                tile.style.animationDelay = `${c * 75}ms`;
+              } else {
+                tile.style.animationDelay = "0ms";
+              }
+            } else if (isCurrentRow) {
+              letter = activeText[c] || "";
+              if (letter) {
+                tile.classList.add("pop");
+              }
+            }
+
+            tile.textContent = letter;
+          }
+        }
+      }
+
+      function renderKeyboardStates() {
+        const priority = { absent: 1, present: 2, correct: 3 };
+        const bestByLetter = {};
+
+        state.guesses.forEach(guess => {
+          const evalStates = evaluateGuess(guess, state.targetWord);
+          for (let i = 0; i < COLS; i++) {
+            const ch = guess[i];
+            const st = evalStates[i];
+            if (!bestByLetter[ch] || priority[st] > priority[bestByLetter[ch]]) {
+              bestByLetter[ch] = st;
+            }
+          }
+        });
+
+        keyboardEl.querySelectorAll(".key[data-key]").forEach(keyEl => {
+          const k = keyEl.dataset.key;
+          if (k === "BACKSPACE") return;
+          keyEl.classList.remove("state-correct", "state-present", "state-absent");
+          if (bestByLetter[k]) {
+            keyEl.classList.add(`state-${bestByLetter[k]}`);
+          }
+        });
+      }
+
+      function renderSubmitButton() {
+        if (state.gameOver) {
+          submitBtn.textContent = "СЛЕДУЮЩЕЕ СЛОВО";
+          submitBtn.classList.add("next-mode");
+        } else {
+          submitBtn.textContent = "ОТПРАВИТЬ";
+          submitBtn.classList.remove("next-mode");
+        }
+      }
+
+      function renderTopBar() {
+        difficultyLabel.textContent = DIFF_NAMES[state.difficulty] || "Базовый";
+        streakValueEl.textContent = String(state.stats.streak);
+
+        difficultyMenu.querySelectorAll(".difficulty-option").forEach(opt => {
+          const isActive = opt.dataset.diff === state.difficulty;
+          opt.classList.toggle("active", isActive);
+          const checkSpan = opt.querySelector(".opt-title span:last-child");
+          if (checkSpan) {
+            checkSpan.style.opacity = isActive ? "1" : "0";
+          }
+        });
+      }
+
+      function renderStatsModal() {
+        document.getElementById("stPlayed").textContent = String(state.stats.played);
+        const pct = state.stats.played > 0 ? Math.round((state.stats.won / state.stats.played) * 100) : 0;
+        document.getElementById("stWinPct").textContent = `${pct}%`;
+        document.getElementById("stStreak").textContent = String(state.stats.streak);
+        document.getElementById("stMaxStreak").textContent = String(state.stats.maxStreak);
+      }
+
+      function startNewRound(keepMessage = "") {
+        state.targetWord = pickWordForDifficulty(state.difficulty);
+        state.guesses = [];
+        state.currentGuess = "";
+        state.gameOver = false;
+        state.won = false;
+        renderTopBar();
+        renderBoard(-1);
+        renderKeyboardStates();
+        renderSubmitButton();
+        if (keepMessage) {
+          showToast(keepMessage);
+        }
+      }
+
+      function handleLetter(ch) {
+        if (state.gameOver) return;
+        const clean = normalizeWord(ch);
+        if (!clean || !FIVE_REGEX.test(clean[0])) return;
+        if (state.currentGuess.length >= COLS) return;
+        state.currentGuess += clean[0];
+        renderBoard(-1);
+      }
+
+      function handleBackspace() {
+        if (state.gameOver) return;
+        if (state.currentGuess.length === 0) return;
+        state.currentGuess = state.currentGuess.slice(0, -1);
+        renderBoard(-1);
+      }
+
+      function shakeCurrentRow() {
+        const rowIndex = state.guesses.length;
+        const rowEl = boardEl.querySelector(`.board-row[data-row="${rowIndex}"]`);
+        if (!rowEl) return;
+        rowEl.classList.remove("shake");
+        void rowEl.offsetWidth;
+        rowEl.classList.add("shake");
+      }
+
+      function handleSubmit() {
+        if (state.gameOver) {
+          startNewRound("Новое слово загадано!");
+          return;
+        }
+
+        const guess = normalizeWord(state.currentGuess);
+        if (guess.length < COLS) {
+          shakeCurrentRow();
+          showToast("Введите слово из 5 букв");
+          return;
+        }
+
+        if (!validDictionary.has(guess)) {
+          shakeCurrentRow();
+          showToast("Такого слова нет в словаре");
+          return;
+        }
+
+        const rowIdx = state.guesses.length;
+        state.guesses.push(guess);
+        state.currentGuess = "";
+        renderBoard(rowIdx);
+        renderKeyboardStates();
+
+        if (guess === state.targetWord) {
+          state.gameOver = true;
+          state.won = true;
+          state.stats.played += 1;
+          state.stats.won += 1;
+          state.stats.streak += 1;
+          if (state.stats.streak > state.stats.maxStreak) {
+            state.stats.maxStreak = state.stats.streak;
+          }
+          savePrefs();
+          renderTopBar();
+          renderSubmitButton();
+          const winPhrases = ["Отлично!", "Супер!", "В точку!", "Великолепно!", "Класс!", "Угадано!"];
+          showToast(winPhrases[rowIdx] || "Победа!", 2200);
+          return;
+        }
+
+        if (state.guesses.length >= ROWS) {
+          state.gameOver = true;
+          state.won = false;
+          state.stats.played += 1;
+          state.stats.streak = 0;
+          savePrefs();
+          renderTopBar();
+          renderSubmitButton();
+          showToast(`Слово: ${state.targetWord}`, 2600);
+        }
+      }
+
+      function openModal(modalEl) {
+        difficultyMenu.classList.remove("open");
+        difficultyBtn.setAttribute("aria-expanded", "false");
+        if (modalEl === statsModal) {
+          renderStatsModal();
+        }
+        modalEl.classList.add("open");
+      }
+
+      function closeAllModals() {
+        statsModal.classList.remove("open");
+        infoModal.classList.remove("open");
+      }
+
+      difficultyBtn.addEventListener("click", e => {
+        e.stopPropagation();
+        triggerHop(difficultyBtn);
+        const willOpen = !difficultyMenu.classList.contains("open");
+        difficultyMenu.classList.toggle("open", willOpen);
+        difficultyBtn.setAttribute("aria-expanded", String(willOpen));
+      });
+
+      difficultyMenu.querySelectorAll(".difficulty-option").forEach(opt => {
+        opt.addEventListener("click", e => {
+          e.stopPropagation();
+          triggerHop(opt);
+          const nextDiff = opt.dataset.diff;
+          if (nextDiff && pools[nextDiff]) {
+            state.difficulty = nextDiff;
+            savePrefs();
+            difficultyMenu.classList.remove("open");
+            difficultyBtn.setAttribute("aria-expanded", "false");
+            startNewRound(`Сложность: ${DIFF_NAMES[nextDiff]}`);
+          }
+        });
+      });
+
+      document.addEventListener("click", () => {
+        difficultyMenu.classList.remove("open");
+        difficultyBtn.setAttribute("aria-expanded", "false");
+      });
+
+      streakBtn.addEventListener("click", () => {
+        triggerHop(streakBtn);
+        openModal(statsModal);
+      });
+
+      statsBtn.addEventListener("click", () => {
+        triggerHop(statsBtn);
+        openModal(statsModal);
+      });
+
+      newWordBtn.addEventListener("click", () => {
+        triggerHop(newWordBtn);
+        startNewRound("Загадано новое слово");
+      });
+
+      themeSwitch.addEventListener("click", () => {
+        triggerHop(themeSwitch);
+        state.lightTheme = !state.lightTheme;
+        applyTheme();
+        savePrefs();
+      });
+
+      submitBtn.addEventListener("click", () => {
+        triggerHop(submitBtn);
+        handleSubmit();
+      });
+
+      infoBtn.addEventListener("click", () => {
+        triggerHop(infoBtn);
+        openModal(infoModal);
+      });
+
+      nextFromModalBtn.addEventListener("click", () => {
+        triggerHop(nextFromModalBtn);
+        closeAllModals();
+        startNewRound("Новое слово загадано!");
+      });
+
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          triggerHop(btn);
+          const id = btn.getAttribute("data-close");
+          const target = document.getElementById(id);
+          if (target) target.classList.remove("open");
+        });
+      });
+
+      [statsModal, infoModal].forEach(backdrop => {
+        backdrop.addEventListener("click", e => {
+          if (e.target === backdrop) {
+            backdrop.classList.remove("open");
+          }
+        });
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        if (e.key === "Escape") {
+          closeAllModals();
+          difficultyMenu.classList.remove("open");
+          return;
+        }
+
+        if (statsModal.classList.contains("open") || infoModal.classList.contains("open")) {
+          return;
+        }
+
+        if (e.key === "Enter") {
+          e.preventDefault();
+          triggerHop(submitBtn);
+          handleSubmit();
+          return;
+        }
+
+        if (e.key === "Backspace") {
+          e.preventDefault();
+          handleBackspace();
+          return;
+        }
+
+        const lower = e.key.toLowerCase();
+        const mapped = EN_TO_RU[lower] || normalizeWord(e.key);
+        if (mapped && FIVE_REGEX.test(mapped[0])) {
+          e.preventDefault();
+          handleLetter(mapped[0]);
+        }
+      });
+
+      loadPrefs();
+      applyTheme();
+      buildBoard();
+      buildKeyboard();
+      startNewRound();
+    })();
+  </script>
+</body>
+</html>
